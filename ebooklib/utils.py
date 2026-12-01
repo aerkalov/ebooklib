@@ -106,7 +106,8 @@ def get_pages(item) -> list[tuple[str, str, str]]:
 
     for elem in body.iter():
         # epub:type is a list of tokens separated by XML whitespace.
-        if "pagebreak" in re.split(r"[ \t\r\n]+", elem.get("epub:type", "")):
+        # get() returns None, not the default, for a comment or a processing instruction.
+        if "pagebreak" in re.split(r"[ \t\r\n]+", elem.get("epub:type") or ""):
             if elem.get("id") is not None:
                 _text = None
 

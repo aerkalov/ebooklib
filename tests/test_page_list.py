@@ -98,3 +98,33 @@ def test_page_list_survives_write_read_write(with_pagebreaks):
             assert etree.tostring(second_body) == etree.tostring(first_body)
 
     assert restored.spine == [("nav", "yes"), ("copyright", "yes"), ("chapter", "yes")]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<p>text</p><!-- a comment -->",
+        "<p>text<!-- a comment --></p>",
+        "<div><!-- a comment --></div>",
+        "<p>text</p><?pi data?>",
+    ],
+)
+def test_write_epub_with_comment_or_processing_instruction(content):
+    """They have no attributes, so looking for page breaks must skip over them."""
+    book = epub.EpubBook()
+    book.set_identifier("comment-regression")
+    book.set_title("Comments")
+    book.set_language("en")
+    chapter = epub.EpubHtml(file_name="chapter.xhtml", title="Chapter")
+    chapter.set_content(content + '<span id="page-1" epub:type="pagebreak">1</span>')
+    book.add_item(chapter)
+    book.add_item(epub.EpubNav())
+    book.toc = [chapter]
+    book.spine = ["nav", chapter]
+
+    output = io.BytesIO()
+    assert epub.write_epub(output, book, {"raise_exceptions": True})
+
+    with zipfile.ZipFile(output) as archive:
+        nav = archive.read("EPUB/nav.xhtml").decode("utf-8")
+    assert "chapter.xhtml#page-1" in nav
