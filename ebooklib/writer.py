@@ -88,7 +88,9 @@ class EpubWriter:
         return (dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second)
 
     def zipinfo(self, name: str) -> zipfile.ZipInfo:
-        return zipfile.ZipInfo(name, self.datetime_to_zipinfo_datetime(self.options["mtime"]))
+        zipinfo = zipfile.ZipInfo(name, self.datetime_to_zipinfo_datetime(self.options["mtime"]))
+        zipinfo.compress_type = zipfile.ZIP_DEFLATED
+        return zipinfo
 
     def __init__(self, name: EpubTarget, book: EpubBook, options: dict[str, Any] | None = None) -> None:
         self.file_name = name
