@@ -699,3 +699,35 @@ def test_package_identifier_without_any_identifier_id_keeps_declared_value():
     book = epub.read_epub(_book_with_identifiers("<dc:identifier>no id</dc:identifier>", "pub"))
 
     assert book.IDENTIFIER_ID == "pub"
+
+
+def _subdir_ncx_book() -> io.BytesIO:
+    book = epub.EpubBook()
+    book.set_title("NCX in a subdirectory")
+    chapter = epub.EpubHtml(uid="chapter", title="Chapter", file_name="text/chapter.xhtml", content="<p>Chapter</p>")
+    book.add_item(chapter)
+    book.add_item(epub.EpubNcx(file_name="toc/toc.ncx"))
+    book.add_item(epub.EpubNav(file_name="toc/nav.xhtml"))
+    book.toc = [(epub.Section("Part"), [chapter])]
+    book.spine = ["nav", chapter]
+    archive = io.BytesIO()
+    epub.write_epub(archive, book)
+    archive.seek(0)
+    return archive
+
+
+def test_ncx_src_is_relative_to_ncx_file():
+    """Like the nav document, the NCX links its entries relative to its own location."""
+    with zipfile.ZipFile(_subdir_ncx_book()) as archive:
+        ncx = parse_string(archive.read("EPUB/toc/toc.ncx"))
+
+    sources = [c.get("src") for c in ncx.iter("{http://www.daisy.org/z3986/2005/ncx/}content")]
+    assert sources == ["../text/chapter.xhtml", "../text/chapter.xhtml"]
+
+
+@pytest.mark.parametrize("ignore_ncx", [True, False], ids=["nav", "ncx"])
+def test_toc_from_ncx_in_subdirectory_matches_nav(ignore_ncx):
+    restored = epub.read_epub(_subdir_ncx_book(), {"ignore_ncx": ignore_ncx})
+
+    [(_section, links)] = restored.toc
+    assert [link.href for link in links] == ["text/chapter.xhtml"]
