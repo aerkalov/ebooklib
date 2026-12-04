@@ -240,7 +240,7 @@ class EpubReader:
 
             self.book.add_item(ei)
 
-    def _parse_ncx(self, data: bytes) -> None:
+    def _parse_ncx(self, data: bytes, base_path: str = "") -> None:
         """Parse an NCX (EPUB 2 table of contents) into ``self.book.toc``.
 
         ``book.toc`` is always a list. An NCX with an empty ``navMap`` (or without one) gives
@@ -249,6 +249,7 @@ class EpubReader:
 
         :Args:
           - data: content of the NCX file
+          - base_path: directory of the NCX file, used to resolve links
         """
         tree = parse_string(data)
         tree_root = tree.getroot()
@@ -269,6 +270,8 @@ class EpubReader:
                     label = a[0].text if len(a) else ""
                 if a.tag == f"{{{NAMESPACES['DAISY']}}}content":
                     content = a.get("src", "")
+                    if content and base_path:
+                        content = zip_path.normpath(zip_path.join(base_path, content))
                 if a.tag == f"{{{NAMESPACES['DAISY']}}}navPoint":
                     children.append(_get_children(a, n + 1, a.get("id", "")))
 
@@ -428,7 +431,7 @@ class EpubReader:
                 except KeyError:
                     raise EpubException(-1, "Can not find ncx file.") from None
 
-                self._parse_ncx(ncxFile)
+                self._parse_ncx(ncxFile, zip_path.dirname(ncx_item.get_name()))
 
     def _load_guide(self) -> None:
         guide = self.container.find(f"{{{NAMESPACES['OPF']}}}guide")

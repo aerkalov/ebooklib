@@ -462,7 +462,7 @@ class EpubWriter:
 
         return tree_str
 
-    def _get_ncx(self) -> bytes:
+    def _get_ncx(self, item: EpubNcx) -> bytes:
         # we should be able to setup language for NCX as also
         ncx = parse_string(self.book.get_template("ncx") or b"")
         root = ncx.getroot()
@@ -481,6 +481,12 @@ class EpubWriter:
 
         # For now just make a very simple navMap
         nav_map = etree.SubElement(root, "navMap")
+
+        # content src is relative to the NCX file, like the hrefs in the nav document
+        ncx_dir_name = zip_path.dirname(item.file_name)
+
+        def _src(href):
+            return zip_path.relpath(href, ncx_dir_name) if href and ncx_dir_name else href
 
         def _add_play_order(nav_point):
             nav_point.set("playOrder", str(self._play_order["start_from"]))
@@ -513,7 +519,7 @@ class EpubWriter:
                     elif isinstance(section, Link):
                         href = section.href
 
-                    _nc = etree.SubElement(np, "content", {"src": href})
+                    _nc = etree.SubElement(np, "content", {"src": _src(href)})
 
                     uid = _create_section(np, subsection, uid + 1)
                 elif isinstance(item, Link):
@@ -522,7 +528,7 @@ class EpubWriter:
 
                     if _content is not None:
                         if _content.get("src") == "":
-                            _content.set("src", item.href)
+                            _content.set("src", _src(item.href))
 
                     np = etree.SubElement(itm, "navPoint", {"id": item.uid or ""})
 
@@ -533,14 +539,14 @@ class EpubWriter:
                     nt = etree.SubElement(nl, "text")
                     nt.text = item.title
 
-                    _nc = etree.SubElement(np, "content", {"src": item.href})
+                    _nc = etree.SubElement(np, "content", {"src": _src(item.href)})
                 elif isinstance(item, EpubHtml):
                     _parent = itm
                     _content = _parent.find("content")
 
                     if _content is not None:
                         if _content.get("src") == "":
-                            _content.set("src", item.file_name)
+                            _content.set("src", _src(item.file_name))
 
                     np = etree.SubElement(itm, "navPoint", {"id": item.get_id() or ""})
 
@@ -551,7 +557,7 @@ class EpubWriter:
                     nt = etree.SubElement(nl, "text")
                     nt.text = item.title
 
-                    _nc = etree.SubElement(np, "content", {"src": item.file_name})
+                    _nc = etree.SubElement(np, "content", {"src": _src(item.file_name)})
 
             return uid
 
@@ -564,7 +570,7 @@ class EpubWriter:
     def _write_items(self) -> None:
         for item in self.book.get_items():
             if isinstance(item, EpubNcx):
-                self.out.writestr(self.zipinfo(f"{self.book.FOLDER_NAME}/{item.file_name}"), self._get_ncx())
+                self.out.writestr(self.zipinfo(f"{self.book.FOLDER_NAME}/{item.file_name}"), self._get_ncx(item))
             elif isinstance(item, EpubNav):
                 self.out.writestr(self.zipinfo(f"{self.book.FOLDER_NAME}/{item.file_name}"), self._get_nav(item))
             elif item.manifest:
