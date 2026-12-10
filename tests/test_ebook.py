@@ -444,6 +444,43 @@ class TestEbook:
         book.add_metadata(namespace, "missing", "value")
         assert book.get_metadata(namespace, "missing") == [("value", None)]
 
+    def test_read_metadata_link_is_written_back_as_link(self):
+        """An EPUB 3 ``<link>`` in the package metadata stays a ``<link>`` when a read book is written."""
+        book = self._create_basic_book()
+        source = io.BytesIO()
+        epub.write_epub(source, book)
+        source.seek(0)
+
+        injected = io.BytesIO()
+        with zipfile.ZipFile(source) as src, zipfile.ZipFile(injected, "w") as target:
+            for entry in src.infolist():
+                data = src.read(entry.filename)
+                if entry.filename == "EPUB/content.opf":
+                    root = etree.fromstring(data)
+                    metadata = root.find("{http://www.idpf.org/2007/opf}metadata")
+                    assert metadata is not None
+                    etree.SubElement(
+                        metadata,
+                        "{http://www.idpf.org/2007/opf}link",
+                        {"rel": "record", "href": "record.xml", "media-type": "application/marc"},
+                    )
+                    data = etree.tostring(root, encoding="utf-8", xml_declaration=True)
+                target.writestr(entry, data)
+        injected.seek(0)
+
+        written = io.BytesIO()
+        epub.write_epub(written, epub.read_epub(injected))
+        written.seek(0)
+        with zipfile.ZipFile(written) as archive:
+            package = etree.fromstring(archive.read("EPUB/content.opf"))
+
+        opf = "{http://www.idpf.org/2007/opf}"
+        links = package.findall(f"{opf}metadata/{opf}link")
+        assert [dict(link.attrib) for link in links] == [
+            {"rel": "record", "href": "record.xml", "media-type": "application/marc"}
+        ]
+        assert package.findall(f"{opf}metadata/{opf}meta[@href]") == []
+
     def _test_epubbook(self, name):
         # TODO:
         # - add other roles here besides creator

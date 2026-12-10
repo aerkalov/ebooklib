@@ -139,12 +139,14 @@ class EpubWriter:
 
         for ns_name, values in self.book.metadata.items():
             if ns_name == NAMESPACES["OPF"]:
-                for values2 in values.values():
+                for name, values2 in values.items():
                     for v in values2:
                         if "property" in v[1] and v[1]["property"] == "dcterms:modified":
                             continue
+                        # EPUB 3 <link> elements (read under the "link" name) must not be turned into <meta>
+                        tag = "link" if name == "link" and "href" in v[1] else "meta"
                         try:
-                            el = etree.SubElement(metadata, "meta", v[1])
+                            el = etree.SubElement(metadata, tag, v[1])
                             if v[0]:
                                 el.text = v[0]
                         except ValueError:
