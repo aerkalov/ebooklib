@@ -699,3 +699,32 @@ def test_package_identifier_without_any_identifier_id_keeps_declared_value():
     book = epub.read_epub(_book_with_identifiers("<dc:identifier>no id</dc:identifier>", "pub"))
 
     assert book.IDENTIFIER_ID == "pub"
+
+
+def test_read_epub_takes_book_language_from_metadata():
+    """The language of a read book comes from dc:language, so documents written back keep it."""
+    book = epub.EpubBook()
+    book.set_identifier("language")
+    book.set_title("Sprache")
+    book.set_language("de")
+    chapter = epub.EpubHtml(title="Kapitel", file_name="chapter.xhtml", content="<p>Hallo</p>")
+    book.add_item(chapter)
+    book.add_item(epub.EpubNcx())
+    book.add_item(epub.EpubNav())
+    book.toc = [chapter]
+    book.spine = ["nav", chapter]
+    source = io.BytesIO()
+    epub.write_epub(source, book)
+    source.seek(0)
+
+    restored = epub.read_epub(source)
+    assert restored.language == "de"
+
+    written = io.BytesIO()
+    epub.write_epub(written, restored)
+    written.seek(0)
+    with zipfile.ZipFile(written) as archive:
+        for name in ("EPUB/chapter.xhtml", "EPUB/nav.xhtml"):
+            root = etree.fromstring(archive.read(name))
+            assert root.get("lang") == "de"
+            assert root.get("{http://www.w3.org/XML/1998/namespace}lang") == "de"

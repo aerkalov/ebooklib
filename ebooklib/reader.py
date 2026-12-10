@@ -159,6 +159,13 @@ class EpubReader:
         if len(titles) > 0:
             self.book.title = titles[0][0]
 
+        # The book language is used for the lang attributes of the documents generated on write,
+        # so take it from the first dc:language instead of keeping the "en" default.
+        for value, _others in self.book.get_metadata("DC", "language"):
+            if value and value.strip():
+                self.book.language = value.strip()
+                break
+
         for value, others in self.book.get_metadata("DC", "identifier"):
             if others.get("id") == self.book.IDENTIFIER_ID:
                 self.book.uid = value
