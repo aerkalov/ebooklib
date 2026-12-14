@@ -55,6 +55,29 @@ def parse_html_string(s: str | bytes):
         # with UTF-8 while preserving the existing parser path for other input.
         html_tree = html.document_fromstring(s.encode("utf-8"), parser=utf8_parser)
 
+    # Processing instructions do not survive the HTML parser intact.
+    # Older libxml2 keeps the "?" of the closing "?>" as part of the
+    # instruction data, so serializing added another "?" on every parse
+    # (<?pagebreak ...?> became <?pagebreak ...??>). Newer libxml2 follows
+    # HTML5 and parses "<?...>" as a bogus comment instead. Restore a real
+    # processing instruction in both cases.
+    for node in list(html_tree.iter()):
+        if isinstance(node, etree._ProcessingInstruction):
+            if node.text and node.text.endswith("?"):
+                node.text = node.text[:-1]
+        elif isinstance(node, etree._Comment) and node.text and node.text.startswith("?"):
+            body = node.text[1:]
+            if body.endswith("?"):
+                body = body[:-1]
+            parts = body.split(None, 1)
+            if not parts:
+                continue
+            instruction = etree.ProcessingInstruction(parts[0], parts[1] if len(parts) > 1 else "")
+            instruction.tail = node.tail
+            parent = node.getparent()
+            if parent is not None:
+                parent.replace(node, instruction)
+
     return html_tree
 
 
