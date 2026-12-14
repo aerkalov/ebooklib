@@ -129,3 +129,24 @@ class TestDirectory:
 
         with pytest.raises(OSError, match="escapes the source directory"):
             directory.read(os.path.join(os.sep, "etc", "passwd"))
+
+
+class TestParseHtmlStringProcessingInstruction:
+    def test_processing_instruction_keeps_single_question_mark(self):
+        from lxml import etree
+
+        tree = utils.parse_html_string(
+            '<html><head><title>t</title></head><body><?pagebreak number="1"?><p>x</p></body></html>'
+        )
+
+        assert etree.tostring(tree, encoding="unicode").count('<?pagebreak number="1"?>') == 1
+
+    def test_processing_instruction_without_data(self):
+        from lxml import etree
+
+        tree = utils.parse_html_string(
+            "<html><head><title>t</title></head><body><?pagebreak?><p>x</p></body></html>"
+        )
+
+        # lxml serializes a data-less instruction as "<?pagebreak ?>".
+        assert "<?pagebreak ?>" in etree.tostring(tree, encoding="unicode")
