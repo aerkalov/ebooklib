@@ -96,7 +96,7 @@ class EpubBook:
 
     def set_title(self, title: str) -> None:
         """
-        Set title. You can set multiple titles.
+        Set title. Calling it again replaces the previous title.
 
         :Args:
           - title: Title value
@@ -104,7 +104,7 @@ class EpubBook:
 
         self.title = title
 
-        self.add_metadata("DC", "title", self.title)
+        self.set_unique_metadata("DC", "title", self.title)
 
     def set_language(self, lang: str) -> None:
         """

@@ -96,6 +96,14 @@ class TestEbook:
         assert book.get_metadata("DC", "identifier") == [("test123456", {"id": "id"})]
         assert book.get_metadata("DC", "language") == [("en", {})]
 
+    def test_set_title_replaces_previous_title(self):
+        book = epub.EpubBook()
+        book.set_title("First title")
+        book.set_title("Second title")
+
+        assert book.title == "Second title"
+        assert book.get_metadata("DC", "title") == [("Second title", None)]
+
     def test_basic_bytes(self):
         book = self._create_basic_book()
 
