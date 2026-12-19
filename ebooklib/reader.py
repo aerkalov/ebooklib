@@ -145,7 +145,15 @@ class EpubReader:
                         identifier_ids.append(_id)
 
                 others = dict(t.items())
-                add_item(t.nsmap[t.prefix], tag, t.text, others)
+
+                value = t.text
+                if tag == "description" and value is not None:
+                    # #226: a description can contain HTML markup, so keep
+                    # the text of nested elements too, and collapse the
+                    # line breaks instead of keeping them as "\n".
+                    value = " ".join("".join(t.itertext()).split())
+
+                add_item(t.nsmap[t.prefix], tag, value, others)
 
         self.book.metadata = nsdict
 
