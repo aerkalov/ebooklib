@@ -106,6 +106,24 @@ class TestEbook:
 
         self._test_basic_book(epub.read_epub(f))
 
+    def test_read_mp4_audio_items(self):
+        book = self._create_basic_book()
+        for uid, name, media_type in (
+            ("narration", "audio/narration.M4A", "audio/mp4"),
+            ("bonus", "audio/bonus.mp4", "audio/mp4"),
+            ("clip", "video/clip.mp4", "video/mp4"),
+            ("unspecified", "media/unspecified.mp4", "application/octet-stream"),
+        ):
+            book.add_item(epub.EpubItem(uid=uid, file_name=name, media_type=media_type, content=uid.encode()))
+
+        source = io.BytesIO()
+        epub.write_epub(source, book)
+        source.seek(0)
+        loaded = epub.read_epub(source)
+
+        assert {item.get_id() for item in loaded.get_items_of_type(ebooklib.ITEM_AUDIO)} == {"narration", "bonus"}
+        assert {item.get_id() for item in loaded.get_items_of_type(ebooklib.ITEM_VIDEO)} == {"clip", "unspecified"}
+
     def test_basic_file(self, session_temp_dir):
         book = self._create_basic_book()
 
