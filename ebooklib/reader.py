@@ -380,6 +380,10 @@ class EpubReader:
                     href = zip_path.normpath(zip_path.join(base_path, link_node.get("href")))
 
                     items.append(Link(href, title))
+                elif link_node is not None:
+                    # An <a> without href is allowed (see #177); keep its title
+                    # as a section instead of dropping the entry.
+                    items.append(Section(text_of(link_node)))
 
             return items
 
