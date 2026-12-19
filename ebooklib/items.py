@@ -80,7 +80,7 @@ class EpubItem:
 
     def get_type(self) -> int:
         """
-        Guess type according to the file extension. Might not be the best way how to do it, but it works for now.
+        Classify the item by file extension, using the media type to identify MP4 audio.
 
         Items can be of type:
           - ITEM_UNKNOWN = 0
@@ -95,13 +95,16 @@ class EpubItem:
           - ITEM_DOCUMENT = 9
           - ITEM_COVER = 10
 
-        We map type according to the extensions which are defined in ebooklib.EXTENSIONS.
+        A .m4a or .mp4 item with media type audio/mp4 is audio. Otherwise use ebooklib.EXTENSIONS.
 
         :Returns:
           Returns type of the item as number.
         """
         _, ext = zip_path.splitext(self.get_name())
         ext = ext.lower()
+
+        if ext in (".m4a", ".mp4") and (self.media_type or "").lower() == "audio/mp4":
+            return ebooklib.ITEM_AUDIO
 
         for uid, ext_list in ebooklib.EXTENSIONS.items():
             if ext in ext_list:
