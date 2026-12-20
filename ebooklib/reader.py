@@ -93,6 +93,9 @@ class EpubReader:
     def _load_metadata(self) -> None:
         container_root = self.container.getroot()
 
+        if container_root is None:
+            raise EpubException(-1, "Can not find root element in the package document")
+
         # get epub version
         self.book.version = container_root.get("version", None)
 
