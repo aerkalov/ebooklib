@@ -361,12 +361,37 @@ chapter HTML.
     # Add to the book
     book.add_item(nav_css)
 
-There is a simple method to set a cover image. This will create a cover document and add it to the book.
-If you are not happy with the default cover page, you can create your own.
+Use ``set_cover()`` to add an image and generate its cover page. Here
+``cover.jpg`` is a local JPEG and ``images/cover.jpg`` is its path inside the EPUB::
 
-::
+    with open("cover.jpg", "rb") as image:
+        book.set_cover("images/cover.jpg", image.read())
 
-    book.set_cover("image.jpg", open('cover.jpg', 'rb').read())
+To change the cover layout, set the book's ``cover`` template to XHTML bytes.
+Put the layout inside the body and include an ``img`` element: EbookLib fills
+in the first image's ``src`` from ``set_cover()`` and its ``alt`` from the
+cover page's title::
+
+    book.set_template("cover", b"""
+        <html xmlns="http://www.w3.org/1999/xhtml">
+          <body>
+            <div class="front-cover"><img/><p>First edition</p></div>
+          </body>
+        </html>""")
+    cover = book.get_item_with_id("cover")
+    cover.title = "Cover of The Book of the Mysterious"
+
+To style just this page, add the CSS file to the book and link it to the
+generated cover page, not to the other chapters. EbookLib builds the
+page's ``head`` from its title and links, so putting a stylesheet link in
+the cover template's ``head`` does not attach it::
+
+    cover_css = epub.EpubItem(
+        uid="cover-css", file_name="style/cover.css", media_type="text/css",
+        content=".front-cover { text-align: center; } .front-cover img { max-width: 100%; }",
+    )
+    book.add_item(cover_css)
+    cover.add_item(cover_css)
 
 
 The Table of Contents must be defined manually. The ToC is a tuple/list of elements. You can either define a link manually
@@ -379,6 +404,7 @@ Sections are just tuples with two values. The first one is the title of the sect
 ::
 
     book.toc = (
+        epub.Link("cover.xhtml", "Cover", "cover-link"),
         epub.Link("intro.xhtml", "Introduction", "intro"),
         (epub.Section("Languages"), (c1, c2)),
     )
@@ -387,7 +413,7 @@ The same goes for the Spine. You can use the unique id for the item or just add 
 
 ::
 
-    book.spine = ['nav', c1, c2]
+    book.spine = ['cover', 'nav', c1, c2]
 
 
 At the end, we need to add NCX and Navigation files. They will not be added automatically.
