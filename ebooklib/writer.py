@@ -428,7 +428,12 @@ class EpubWriter:
                 [item for item in self.book.get_items_of_type(ebooklib.ITEM_DOCUMENT) if not isinstance(item, EpubNav)]
             )
 
-            if len(inserted_pages) > 0:
+            # A page list can point to existing sections without pagebreak markers.
+            pages = [(f"{filename}#{pageref}", label) for filename, pageref, label in inserted_pages]
+            if not pages:
+                pages = [(page.href, page.title) for page in self.book.pages if isinstance(page, Link) and page.href]
+
+            if pages:
                 pagelist_nav = etree.SubElement(
                     body,
                     "nav",
@@ -443,11 +448,8 @@ class EpubWriter:
 
                 pages_ol = etree.SubElement(pagelist_nav, "ol")
 
-                for filename, pageref, label in inserted_pages:
+                for _href, _title in pages:
                     li_item = etree.SubElement(pages_ol, "li")
-
-                    _href = f"{filename}#{pageref}"
-                    _title = label
 
                     a_item = etree.SubElement(
                         li_item,

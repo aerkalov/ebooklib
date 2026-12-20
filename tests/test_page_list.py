@@ -98,3 +98,31 @@ def test_page_list_survives_write_read_write(with_pagebreaks):
             assert etree.tostring(second_body) == etree.tostring(first_body)
 
     assert restored.spine == [("nav", "yes"), ("copyright", "yes"), ("chapter", "yes")]
+
+
+def test_supplied_page_list_without_pagebreaks():
+    book = _create_book(with_pagebreaks=False)
+    nav_item = book.get_item_with_id("nav")
+    assert nav_item is not None
+    nav_item.file_name = "navigation/nav.xhtml"
+    book.pages = [epub.Link("copyright.xhtml", "ii"), epub.Link("text/chapter.xhtml#chapter", "1")]
+
+    for _ in range(2):
+        output = _write_book(book)
+        with zipfile.ZipFile(output) as archive:
+            nav = etree.fromstring(archive.read("EPUB/navigation/nav.xhtml"))
+            assert _nav_links(nav, "page-list") == [
+                ("../copyright.xhtml", "ii"),
+                ("../text/chapter.xhtml#chapter", "1"),
+            ]
+        output.seek(0)
+        book = epub.read_epub(output)
+
+
+def test_pagebreaks_take_precedence_over_supplied_page_list():
+    book = _create_book(with_pagebreaks=True)
+    book.pages = [epub.Link("text/chapter.xhtml#chapter", "old")]
+
+    restored = epub.read_epub(_write_book(book))
+
+    assert [page.title for page in restored.pages] == ["ii", "1", "2", "3", "page-4"]
