@@ -41,10 +41,24 @@ def parse_string(s: str | bytes) -> etree._ElementTree:
     return tree
 
 
+def _utf16_or_32_encoding(s: bytes) -> str | None:
+    # #409: a BOM or a UTF-16/32 byte pattern overrides the UTF-8 default
+    if s.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        return "utf-32"
+    if s.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    if s.startswith(b"<\x00"):
+        return "utf-16-le"
+    if s.startswith(b"\x00<"):
+        return "utf-16-be"
+    return None
+
+
 def parse_html_string(s: str | bytes):
     from lxml import html
 
-    utf8_parser = html.HTMLParser(encoding="utf-8")
+    encoding = _utf16_or_32_encoding(s) if isinstance(s, bytes) else None
+    utf8_parser = html.HTMLParser(encoding=encoding or "utf-8")
 
     try:
         html_tree = html.document_fromstring(s, parser=utf8_parser)

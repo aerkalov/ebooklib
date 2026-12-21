@@ -68,6 +68,27 @@ def test_existing_recovery_for_invalid_unicode_is_unchanged():
     assert etree.tostring(tree) == etree.tostring(original)
 
 
+def test_utf16_chapter_content_is_not_corrupted():
+    # #409
+    text = (
+        '<?xml version="1.0" encoding="utf-16"?>'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head>'
+        "<body><p>Café.</p></body></html>"
+    )
+    content = text.encode("utf-16")
+    assert utils.parse_html_string(content).xpath("//p")[0].text == "Café."
+    book = epub.EpubBook()
+    book.set_identifier("utf16")
+    book.set_title("t")
+    book.set_language("en")
+    chapter = epub.EpubHtml(title="c", file_name="content.xhtml", lang="en")
+    chapter.content = content
+    book.add_item(chapter)
+    out = chapter.get_content().decode("utf-8")
+    assert "Café." in out
+    assert "\ufffd" not in out
+
+
 def test_xml_declaration_chapter_does_not_write_empty(tmp_path):
     book = epub.EpubBook()
     book.set_identifier("direct-writer")
