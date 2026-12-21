@@ -92,6 +92,8 @@ class EpubReader:
 
     def _load_metadata(self) -> None:
         container_root = self.container.getroot()
+        if container_root is None:
+            raise EpubException(-1, f"Package document {self.opf_file} has no XML root")
 
         # get epub version
         self.book.version = container_root.get("version", None)

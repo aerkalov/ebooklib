@@ -699,3 +699,19 @@ def test_package_identifier_without_any_identifier_id_keeps_declared_value():
     book = epub.read_epub(_book_with_identifiers("<dc:identifier>no id</dc:identifier>", "pub"))
 
     assert book.IDENTIFIER_ID == "pub"
+
+
+def test_read_epub_reports_package_without_xml_root():
+    source = io.BytesIO()
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr(
+            "META-INF/container.xml",
+            '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+            '<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/>'
+            "</rootfiles></container>",
+        )
+        archive.writestr("OEBPS/package.opf", b"not an XML document")
+
+    source.seek(0)
+    with pytest.raises(epub.EpubException, match=r"OEBPS/package\.opf"):
+        epub.read_epub(source)
