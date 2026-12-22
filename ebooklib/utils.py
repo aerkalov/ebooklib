@@ -14,6 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with EbookLib.  If not, see <http://www.gnu.org/licenses/>.
 
+import codecs
 import io
 import mimetypes
 import os
@@ -44,16 +45,18 @@ def parse_string(s: str | bytes) -> etree._ElementTree:
 def parse_html_string(s: str | bytes):
     from lxml import html
 
-    utf8_parser = html.HTMLParser(encoding="utf-8")
+    # Let libxml2 detect the byte order of UTF-16 chapters from their BOM.
+    utf16 = isinstance(s, bytes) and s.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    parser = html.HTMLParser(encoding=None if utf16 else "utf-8")
 
     try:
-        html_tree = html.document_fromstring(s, parser=utf8_parser)
+        html_tree = html.document_fromstring(s, parser=parser)
     except ValueError:
         if not isinstance(s, str):
             raise
         # lxml rejects Unicode input with an XML encoding declaration. Retry
         # with UTF-8 while preserving the existing parser path for other input.
-        html_tree = html.document_fromstring(s.encode("utf-8"), parser=utf8_parser)
+        html_tree = html.document_fromstring(s.encode("utf-8"), parser=parser)
 
     return html_tree
 
