@@ -554,6 +554,40 @@ def test_empty_ncx_toc_survives_round_trip():
     epub.write_epub(io.BytesIO(), restored)
 
 
+def _book_with_spine(spine: str) -> io.BytesIO:
+    source = io.BytesIO()
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr(epub.CONTAINER_PATH, epub.CONTAINER_XML % {"folder_name": "EPUB"})
+        archive.writestr(
+            "EPUB/content.opf",
+            '<package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+            '<metadata/><manifest><item id="ch" href="ch.xhtml" media-type="application/xhtml+xml"/></manifest>'
+            f"<spine>{spine}</spine></package>",
+        )
+        archive.writestr("EPUB/ch.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body>Chapter</body></html>')
+    source.seek(0)
+    return source
+
+
+def test_missing_spine_idref_is_diagnosed_without_losing_the_reading_order():
+    source = _book_with_spine('<itemref idref="ch"/><itemref linear="no"/>')
+    with pytest.warns(UserWarning, match=r"itemref 2.*idref"):
+        book = epub.read_epub(source)
+    assert book.spine == [("ch", "yes"), (None, "no")]
+    assert epub.write_epub(io.BytesIO(), book) is False
+    with pytest.raises(epub.EpubException, match=r"itemref 2.*idref") as exc:
+        epub.write_epub(io.BytesIO(), book, options={"raise_exceptions": True})
+    assert exc.value.code == -1
+
+
+@pytest.mark.filterwarnings("error")
+def test_spine_comments_are_not_itemrefs():
+    book = epub.read_epub(_book_with_spine('<!-- start --><itemref idref="ch" linear="no"/>'))
+    assert book.spine == [("ch", "no")]
+    assert epub.write_epub(io.BytesIO(), book, options={"raise_exceptions": True})
+
+
 def _ncx_book(ncx: bytes, nav_entries: bool = False) -> io.BytesIO:
     """Build an EPUB whose NCX is replaced by ``ncx``, optionally with a populated EPUB 3 nav."""
     book = epub.EpubBook()

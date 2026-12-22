@@ -29,6 +29,7 @@ from lxml import etree
 import ebooklib
 from ebooklib.book import EpubBook
 from ebooklib.consts import CONTAINER_PATH, CONTAINER_XML, NAMESPACES
+from ebooklib.exceptions import EpubException
 from ebooklib.items import EpubCover, EpubHtml, EpubItem, EpubNav, EpubNcx
 from ebooklib.toc import Link, Section
 from ebooklib.utils import get_pages_for_items, parse_string
@@ -220,7 +221,7 @@ class EpubWriter:
 
         spine = etree.SubElement(root, "spine", spine_attributes)
 
-        for _item in self.book.spine:
+        for position, _item in enumerate(self.book.spine, start=1):
             # this is for now
             # later we should be able to fetch things from tuple
 
@@ -234,6 +235,9 @@ class EpubWriter:
                         is_linear = False
             else:
                 item = _item
+
+            if item is None:
+                raise EpubException(-1, f"Cannot write spine itemref {position} without an idref")
 
             if isinstance(item, EpubHtml):
                 opts = {"idref": item.get_id() or ""}
