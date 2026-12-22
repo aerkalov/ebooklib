@@ -240,6 +240,12 @@ Missing spine references add no items: only resources returned by ``get_items()`
 are sorted. This recipe is for loaded books, not the string or item-object spine
 entries used when creating a book; it does not sort by filenames or NCX play order.
 
+If a spine ``itemref`` lacks its required ``idref`` attribute, ``read_epub()`` warns
+and keeps the entry as ``(None, linear)`` so you can repair it without losing its
+position. Replace ``None`` with the intended manifest ID before writing the book.
+With ``{"raise_exceptions": True}``, ``write_epub()`` raises ``EpubException``
+identifying the affected entry if it still has no ID.
+
 
 Creating EPUB
 -------------
