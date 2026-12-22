@@ -214,7 +214,9 @@ class EpubWriter:
         return _ncx_id
 
     def _write_opf_spine(self, root: etree._Element, ncx_id: str | None) -> None:
-        spine_attributes = {"toc": ncx_id or "ncx"}
+        # Only reference an NCX in the spine when the book actually has one;
+        # EPUB 3 books may rely on the nav document alone.
+        spine_attributes = {"toc": ncx_id} if ncx_id else {}
         if self.book.direction and self.options["spine_direction"]:
             spine_attributes["page-progression-direction"] = self.book.direction
 

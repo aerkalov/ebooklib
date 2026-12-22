@@ -554,6 +554,36 @@ def test_empty_ncx_toc_survives_round_trip():
     epub.write_epub(io.BytesIO(), restored)
 
 
+@pytest.mark.parametrize("with_nav", [True, False])
+def test_book_without_ncx_survives_round_trip(with_nav):
+    """A book without an EpubNcx item must not reference a missing NCX in the spine."""
+    book = epub.EpubBook()
+    book.set_title("No NCX")
+    chapter = epub.EpubHtml(title="Chapter", file_name="chapter.xhtml", content="<p>Chapter</p>")
+    book.add_item(chapter)
+    if with_nav:
+        book.add_item(epub.EpubNav())
+        book.toc = [chapter]
+        book.spine = ["nav", chapter]
+    else:
+        book.spine = [chapter]
+    archive = io.BytesIO()
+    epub.write_epub(archive, book)
+    archive.seek(0)
+
+    with zipfile.ZipFile(archive) as zf:
+        opf = etree.fromstring(zf.read("EPUB/content.opf"))
+    spine = opf.find(f".//{{{epub.NAMESPACES['OPF']}}}spine")
+    assert spine is not None
+    assert spine.get("toc") is None
+
+    archive.seek(0)
+    restored = epub.read_epub(archive)
+    assert restored.get_metadata("DC", "title")[0][0] == "No NCX"
+    if with_nav:
+        assert [(link.href, link.title) for link in restored.toc] == [("chapter.xhtml", "Chapter")]
+
+
 def _ncx_book(ncx: bytes, nav_entries: bool = False) -> io.BytesIO:
     """Build an EPUB whose NCX is replaced by ``ncx``, optionally with a populated EPUB 3 nav."""
     book = epub.EpubBook()
