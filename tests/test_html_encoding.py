@@ -56,6 +56,18 @@ def test_html_encoding_roundtrip(tmp_path, declaration, as_bytes):
         assert utils.parse_html_string(archive.read("EPUB/chapter.xhtml")).xpath("//p")[0].text == "Café 中文 😀 & tea"
 
 
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_utf16_chapter_with_bom(encoding):
+    text = '\ufeff<?xml version="1.0" encoding="UTF-16"?><html><body><p>Café 中文</p></body></html>'
+    book = epub.EpubBook()
+    chapter = epub.EpubHtml(title="Chapter", file_name="chapter.xhtml")
+    chapter.set_content(text.encode(encoding))
+    book.add_item(chapter)
+
+    assert utils.parse_html_string(chapter.get_content()).xpath("//p/text()") == ["Café 中文"]
+    assert b"<p>Caf" in chapter.get_body_content()
+
+
 @pytest.mark.parametrize("content", ["<p>Café 中文</p>", b"<p>plain bytes</p>"])
 def test_fragment_input_remains_supported(content):
     assert len(utils.parse_html_string(content).xpath("//p")) == 1
