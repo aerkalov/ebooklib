@@ -177,6 +177,52 @@ def _has_text(text: str | None) -> bool:
     return text is not None and text.strip(" \t\r\n\f") != ""
 
 
+class _NoExternalEntities(etree.Resolver):
+    """Resolve every external entity to empty text.
+
+    ``no_network=True`` alone still lets ``file://`` entities read local
+    files into the output, so block external resolution entirely.
+    """
+
+    def resolve(self, url: str, pubid: str | None, context: object) -> object:
+        return self.resolve_string("", context)
+
+
+def _parse_body(content: str | bytes) -> etree._Element | None:
+    """Return the BODY element of a chapter document.
+
+    EPUB content documents are XHTML, so parse them as XML first. The HTML
+    parser treats the content of elements such as ``script`` and SVG
+    ``title`` as raw text, which escapes data blocks a second time and
+    turns markup inside them into literal text. Content that is not
+    well-formed XML (fragments, HTML entities such as ``&nbsp;``) falls
+    back to the HTML parser, as before.
+    """
+    data = content.encode("utf-8", "surrogatepass") if isinstance(content, str) else content
+    try:
+        # Force UTF-8 like parse_html_string does: chapter content has
+        # already been decoded, whatever its encoding declaration says.
+        # Resolve entities so DOCTYPE chapters do not emit undefined
+        # entity references; no_network keeps external entities unread,
+        # and entities from an unloaded external DTD fail parsing and
+        # fall back to the HTML parser below.
+        parser = etree.XMLParser(encoding="utf-8", resolve_entities=True, no_network=True)
+        parser.resolvers.add(_NoExternalEntities())
+        root = etree.fromstring(data, parser=parser)
+    except (etree.XMLSyntaxError, ValueError):
+        root = None
+
+    if root is not None:
+        if etree.QName(root).localname == "body":
+            return root
+        if etree.QName(root).localname == "html":
+            for child in root:
+                if isinstance(child.tag, str) and etree.QName(child).localname == "body":
+                    return child
+
+    return parse_html_string(content).find("body")
+
+
 class EpubHtml(EpubItem):
     """
     Represents HTML document in the EPUB file.
@@ -319,20 +365,19 @@ class EpubHtml(EpubItem):
         """
 
         try:
-            html_tree = parse_html_string(self.content)
+            body = _parse_body(self.content)
         except Exception:
             return b""
-
-        body = html_tree.find("body")
 
         if body is not None and (len(body) != 0 or _has_text(body.text)):
             tree_str = etree.tostring(body, pretty_print=True, encoding="utf-8", xml_declaration=False)
 
             # this is so stupid
-            if tree_str.startswith(b"<body>"):
-                n = tree_str.rindex(b"</body>")
+            if tree_str.startswith(b"<"):
+                start = tree_str.index(b">") + 1
+                n = tree_str.rindex(b"</")
 
-                return tree_str[6:n]
+                return tree_str[start:n]
 
             return tree_str
 
@@ -367,11 +412,9 @@ class EpubHtml(EpubItem):
         #  <meta charset="utf-8" />
 
         try:
-            html_tree = parse_html_string(self.content)
+            body = _parse_body(self.content)
         except Exception:
             return b""
-
-        _html_root = html_tree.getroottree()
 
         # create and populate head
 
@@ -399,7 +442,6 @@ class EpubHtml(EpubItem):
             _body.set("dir", self.direction)
             tree_root.set("dir", self.direction)
 
-        body = html_tree.find("body")
         if body is not None:
             # Keep text that precedes the first child element, but ignore whitespace-only
             # text so the serialized output of ordinary indented chapters is unchanged.
