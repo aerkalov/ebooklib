@@ -367,7 +367,7 @@ class EpubReader:
                 link_node = child(item_node, "a")
 
                 if sublist_node is not None:
-                    title = text_of(item_node[0])
+                    title = text_of(next(item_node.iterchildren(etree.Element)))
                     children = parse_list(sublist_node)
 
                     if link_node is not None and link_node.get("href"):
