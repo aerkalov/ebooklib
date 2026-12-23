@@ -156,3 +156,82 @@ def test_leading_body_text_keeps_surrounding_whitespace_and_children():
     assert [child.tag for child in body] == ["em", "p"]
     assert (body[0].tail or "").strip() == "after"
     assert b"Before" in doc.get_body_content()
+
+
+def test_xhtml_data_block_and_svg_title_are_preserved():
+    """XHTML chapters are parsed as XML, not as HTML raw text (#410)."""
+    from xml.etree import ElementTree as ET
+
+    content = (
+        b'<?xml version="1.0" encoding="utf-8"?>'
+        b'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head><body>'
+        b'<script type="text/x-template">&lt;div&gt;{{name}} &amp; more&lt;/div&gt;</script>'
+        b'<svg xmlns="http://www.w3.org/2000/svg"><title>Icon <span>label</span></title></svg>'
+        b"</body></html>"
+    )
+    book = epub.EpubBook()
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content=content)
+    book.add_item(doc)
+
+    outputs = [ET.fromstring(doc.get_content()), ET.fromstring(b"<root>" + doc.get_body_content() + b"</root>")]
+    for root in outputs:
+        script = root.find(".//{*}script")
+        assert script is not None
+        assert script.text == "<div>{{name}} & more</div>"
+        svg_title = root.find(".//{*}svg/{*}title")
+        assert svg_title is not None
+        assert len(svg_title) == 1
+        assert svg_title[0].text == "label"
+
+
+def test_non_xml_content_falls_back_to_html_parser():
+    """Fragments and HTML entities still parse through the HTML parser."""
+    book = epub.EpubBook()
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content="<body><p>one&nbsp;two</p></body>")
+    book.add_item(doc)
+
+    body = parse_html_string(doc.get_content()).find("body")
+    assert body is not None
+    assert body.text_content().strip() == "one\u00a0two"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" '
+        b'"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+        b'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>one&nbsp;two &mdash; three</p></body></html>',
+        b'<!DOCTYPE html [<!ENTITY foo "BAR">]>'
+        b'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&foo; baz</p></body></html>',
+    ],
+)
+def test_doctype_entities_do_not_break_output(content):
+    """DOCTYPE entities must not leave undefined references in the output."""
+    from xml.etree import ElementTree as ET
+
+    book = epub.EpubBook()
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content=content)
+    book.add_item(doc)
+
+    root = ET.fromstring(doc.get_content())
+    text = "".join(root.itertext())
+    assert "one\u00a0two \u2014 three" in text or "BAR baz" in text
+    assert b"&nbsp;" not in doc.get_body_content()
+    assert b"&foo;" not in doc.get_body_content()
+
+
+def test_external_file_entity_is_not_read(tmp_path):
+    """External entities must never read local files into the output."""
+    secret = tmp_path / "secret.txt"
+    secret.write_text("SECRET_SENTINEL", encoding="utf-8")
+    content = (
+        f'<!DOCTYPE html [<!ENTITY ext SYSTEM "file://{secret}">]>'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>before &ext; after</p></body></html>'
+    ).encode()
+    book = epub.EpubBook()
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content=content)
+    book.add_item(doc)
+
+    assert b"SECRET_SENTINEL" not in doc.get_content()
+    assert b"SECRET_SENTINEL" not in doc.get_body_content()
+    assert b"before" in doc.get_body_content()
