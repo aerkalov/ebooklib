@@ -242,3 +242,7 @@ def test_legacy_attribute_match_is_preferred_over_lone_navigation_guess():
     """With several navs, an exact legacy attribute match still wins over any guess."""
     source = _change_nav(lambda content: content.replace(b'epub:type="toc"', b'class="toc"'))
     _assert_roundtrip(source)
+
+
+def test_section_label_after_comment_survives_roundtrip():
+    _assert_roundtrip(_change_nav(lambda data: data.replace(b"<li>", b"<li><!-- layout -->", 1)))
