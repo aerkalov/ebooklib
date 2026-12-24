@@ -184,8 +184,8 @@ class _NoExternalEntities(etree.Resolver):
     files into the output, so block external resolution entirely.
     """
 
-    def resolve(self, url: str, pubid: str | None, context: object) -> object:
-        return self.resolve_string("", context)
+    def resolve(self, system_url: str, public_id: str | None, context: Any = None) -> Any:
+        return self.resolve_string("", context, base_url=None)
 
 
 def _parse_body(content: str | bytes) -> etree._Element | None:
