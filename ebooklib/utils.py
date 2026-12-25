@@ -101,7 +101,13 @@ def get_headers(elem) -> str | None:
 
 
 def get_pages(item) -> list[tuple[str, str, str]]:
-    body = parse_html_string(item.get_body_content())
+    content = item.get_body_content()
+    if not content.strip():
+        # An empty document cannot contain page breaks. This covers the
+        # cover page, whose content is only generated when it is written,
+        # so scanning it before then must not fail.
+        return []
+    body = parse_html_string(content)
     pages = []
 
     for elem in body.iter():
