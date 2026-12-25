@@ -375,6 +375,12 @@ class EpubWriter:
                     li = etree.SubElement(ol, "li")
                     a = etree.SubElement(li, "a", {"href": zip_path.relpath(item.href, nav_dir_name)})
                     a.text = item.title
+                elif isinstance(item, Section):
+                    # A section without children has no target; write an <a>
+                    # without href, which the reader keeps as a section (#177).
+                    li = etree.SubElement(ol, "li")
+                    a = etree.SubElement(li, "a")
+                    a.text = item.title
                 elif isinstance(item, EpubHtml):
                     li = etree.SubElement(ol, "li")
                     a = etree.SubElement(li, "a", {"href": zip_path.relpath(item.file_name, nav_dir_name)})
