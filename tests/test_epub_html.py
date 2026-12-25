@@ -145,6 +145,38 @@ def test_whitespace_only_body_without_children_is_empty(content):
     assert doc.get_body_content() == b""
 
 
+def test_get_content_preserves_script_data_block_text():
+    """A script data block in a well-formed chapter keeps its text unescaped (#410)."""
+    from xml.etree import ElementTree as ET
+
+    content = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>C</title></head>'
+        '<body><script type="text/x-template">&lt;p&gt;A template.&lt;/p&gt;</script></body></html>'
+    )
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content=content)
+    epub.EpubBook().add_item(doc)
+
+    assert ET.fromstring(doc.get_content()).find(".//{*}script").text == "<p>A template.</p>"
+
+
+def test_get_content_preserves_svg_title_markup():
+    """Markup inside an SVG title stays markup, not literal text (#410)."""
+    from xml.etree import ElementTree as ET
+
+    content = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>C</title></head>'
+        '<body><svg xmlns="http://www.w3.org/2000/svg"><title>'
+        '<span xmlns="http://www.w3.org/1999/xhtml">A square</span>'
+        "</title></svg></body></html>"
+    )
+    doc = epub.EpubHtml(file_name="chapter.xhtml", content=content)
+    epub.EpubBook().add_item(doc)
+
+    assert len(ET.fromstring(doc.get_content()).find(".//{*}svg/{*}title")) == 1
+
+
 def test_leading_body_text_keeps_surrounding_whitespace_and_children():
     """Meaningful leading text is preserved together with the following elements."""
     doc = epub.EpubHtml(file_name="chapter.xhtml", content="<body>\n  Before <em>inside</em> after\n<p>End</p></body>")

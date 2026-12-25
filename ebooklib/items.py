@@ -16,7 +16,9 @@
 
 """Items which can be part of an EPUB book."""
 
+import io
 import posixpath as zip_path
+import re
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any, cast
 
@@ -160,6 +162,36 @@ class EpubCover(EpubItem):
 
     def __str__(self) -> str:
         return f"<EpubCover:{self.id}:{self.file_name}>"
+
+
+def _xhtml_body(content: str | bytes) -> etree._Element | None:
+    """Return the BODY element of ``content`` parsed as XML, or None.
+
+    Only a well-formed XML document with an html root and a body qualifies.
+    Anything else returns None so the caller can use the HTML parser, which
+    also handles fragments and documents that are not well-formed XML.
+    """
+    data = content.encode("utf-8") if isinstance(content, str) else content
+
+    # Drop an ASCII XML declaration: the HTML parser path ignores its
+    # encoding and always decodes as UTF-8, so do the same here. A UTF-16
+    # declaration is not ASCII and stays for the parser to honour.
+    data = re.sub(rb"^(\xef\xbb\xbf)?<\?xml\s.*?\?>", b"", data, count=1, flags=re.DOTALL)
+
+    parser = etree.XMLParser(recover=False, resolve_entities=False)
+    try:
+        root = etree.parse(io.BytesIO(data), parser=parser).getroot()
+    except Exception:
+        return None
+
+    if root is None or not isinstance(root.tag, str) or root.tag.rpartition("}")[2] != "html":
+        return None
+
+    for child in root:
+        if isinstance(child.tag, str) and child.tag.rpartition("}")[2] == "body":
+            return child
+
+    return None
 
 
 def _has_text(text: str | None) -> bool:
@@ -366,12 +398,18 @@ class EpubHtml(EpubItem):
         # add to the head also
         #  <meta charset="utf-8" />
 
-        try:
-            html_tree = parse_html_string(self.content)
-        except Exception:
-            return b""
+        # Well-formed XHTML is parsed as XML so script data blocks and
+        # foreign content such as SVG keep their structure (#410). Anything
+        # else goes through the HTML parser as before.
+        body = _xhtml_body(self.content)
 
-        _html_root = html_tree.getroottree()
+        if body is None:
+            try:
+                html_tree = parse_html_string(self.content)
+            except Exception:
+                return b""
+
+            body = html_tree.find("body")
 
         # create and populate head
 
@@ -399,7 +437,6 @@ class EpubHtml(EpubItem):
             _body.set("dir", self.direction)
             tree_root.set("dir", self.direction)
 
-        body = html_tree.find("body")
         if body is not None:
             # Keep text that precedes the first child element, but ignore whitespace-only
             # text so the serialized output of ordinary indented chapters is unchanged.
