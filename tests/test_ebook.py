@@ -699,3 +699,47 @@ def test_package_identifier_without_any_identifier_id_keeps_declared_value():
     book = epub.read_epub(_book_with_identifiers("<dc:identifier>no id</dc:identifier>", "pub"))
 
     assert book.IDENTIFIER_ID == "pub"
+
+
+def test_encrypted_item_get_content_raises_with_name():
+    # #411: a chapter listed in META-INF/encryption.xml is not plain XHTML
+    from ebooklib.exceptions import EpubException
+
+    container = (
+        '<?xml version="1.0"?>'
+        '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        '<rootfiles><rootfile full-path="OEBPS/package.opf" '
+        'media-type="application/oebps-package+xml"/></rootfiles></container>'
+    )
+    opf = (
+        '<?xml version="1.0"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:identifier id="uid">urn:uuid:test</dc:identifier><dc:title>T</dc:title>'
+        "<dc:language>en</dc:language>"
+        '<meta property="dcterms:modified">2020-01-01T00:00:00Z</meta></metadata>'
+        '<manifest><item id="c1" href="content.xhtml" media-type="application/xhtml+xml"/></manifest>'
+        '<spine><itemref idref="c1"/></spine></package>'
+    )
+    encryption = (
+        '<?xml version="1.0"?>'
+        '<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+        'xmlns:enc="http://www.w3.org/2001/04/xmlenc#">'
+        "<enc:EncryptedData><enc:CipherData>"
+        '<enc:CipherReference URI="OEBPS/content.xhtml"/>'
+        "</enc:CipherData></enc:EncryptedData></encryption>"
+    )
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("META-INF/encryption.xml", encryption)
+        archive.writestr("OEBPS/package.opf", opf)
+        archive.writestr("OEBPS/content.xhtml", bytes(range(256)))
+    data.seek(0)
+
+    book = epub.read_epub(data)
+    item = book.get_item_with_href("content.xhtml")
+
+    assert item.is_encrypted
+    with pytest.raises(EpubException, match="content.xhtml"):
+        item.get_content()

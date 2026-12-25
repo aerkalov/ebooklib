@@ -435,6 +435,24 @@ class EpubReader:
         if guide is not None:
             self.book.guide = [{"href": t.get("href"), "title": t.get("title"), "type": t.get("type")} for t in guide]
 
+    def _load_encryption(self) -> None:
+        try:
+            encryption = self.read_file("META-INF/encryption.xml")
+        except Exception:
+            return
+
+        tree = parse_string(encryption)
+
+        encrypted = {
+            zip_path.normpath(unquote(ref.get("URI", "")).lstrip("/"))
+            for ref in tree.findall(".//enc:CipherReference", namespaces={"enc": "http://www.w3.org/2001/04/xmlenc#"})
+        }
+
+        for item in self.book.get_items():
+            path = zip_path.normpath(zip_path.join(self.opf_dir, item.file_name)) if self.opf_dir else item.file_name
+            if path in encrypted:
+                item.is_encrypted = True
+
     def _load_opf_file(self) -> None:
         try:
             s = self.read_file(self.opf_file)
@@ -478,6 +496,7 @@ class EpubReader:
         # 1st check metadata
         self._load_container()
         self._load_opf_file()
+        self._load_encryption()
 
         self.zf.close()
 

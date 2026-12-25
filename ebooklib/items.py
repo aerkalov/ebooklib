@@ -24,6 +24,7 @@ from lxml import etree
 
 import ebooklib
 from ebooklib.consts import NAMESPACES
+from ebooklib.exceptions import EpubException
 from ebooklib.utils import parse_html_string, parse_string
 
 if TYPE_CHECKING:
@@ -55,6 +56,7 @@ class EpubItem:
         self.file_name = file_name
         self.media_type = media_type
         self.content: str | bytes = content or b""
+        self.is_encrypted = False
         self.is_linear = True
         self.manifest = manifest
 
@@ -352,6 +354,10 @@ class EpubHtml(EpubItem):
         book = self.book
         if book is None:
             raise ValueError("EpubHtml item is not attached to a book. Call book.add_item() first.")
+
+        if self.is_encrypted:
+            # #411: encrypted bytes are not XHTML, do not parse them as one
+            raise EpubException(-1, f"Item {self.file_name} is encrypted")
 
         template = book.get_template(self._template_name)
         if template is None:
