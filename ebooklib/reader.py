@@ -409,7 +409,12 @@ class EpubReader:
         if spine is None:
             raise EpubException(-1, "Can not find spine element")
 
-        self.book.spine = [(t.get("idref"), t.get("linear", "yes")) for t in spine]
+        self.book.spine = []
+        for t in spine:
+            idref = t.get("idref")
+            if idref is None:
+                raise EpubException(-1, "Spine itemref is missing the idref attribute")
+            self.book.spine.append((idref, t.get("linear", "yes")))
 
         toc = spine.get("toc", "")
         self.book.set_direction(spine.get("page-progression-direction", None))
